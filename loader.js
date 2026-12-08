@@ -12,11 +12,8 @@
     /* 1012 */ "imagesMissingAlt",
     /* 1013 */ "imagesEmptyAlt",
     /* 1031 */ "checkHeadings",
-    /* 1411 */ "checkIds",
-    /* 1411 */ "checkDuplicateAttributes",
+    /* 1411 */ "checkHtmlSyntax",
     /* 1241 */ "checkLandmarks",
-    /* 1311 */ "pruefeLangAttribut",
-    /* 1332 */ "pruefeFormularBeschriftungen",
     /* 2143 */ "pruefeTextKontrast"
   ];
 
@@ -207,7 +204,7 @@
       };
     },
 
-    checkIds() {
+    checkHtmlSyntax() {
       const visible = (el) => {
         if (!el || !el.isConnected) return false;
         if (el.hidden || el.getAttribute("aria-hidden") === "true") return false;
@@ -226,13 +223,21 @@
         return true;
       };
 
-      const elementsWithId = Array.from(__bar_all("[id]")).filter(visible);
+      const visibleElements = Array.from(__bar_all("*")).filter(visible);
 
       const idMap = new Map();
       const emptyElements = [];
 
-      elementsWithId.forEach((el) => {
-        const id = el.getAttribute("id") || "";
+      let duplicateAttributeCount = 0;
+
+      visibleElements.forEach((el) => {
+        const attributeNames = Array.from(el.attributes, (attr) => attr.name.toLowerCase());
+        if (new Set(attributeNames).size < attributeNames.length) {
+          duplicateAttributeCount++;
+        }
+
+        const id = el.getAttribute("id");
+        if (id === null) return;
 
         if (!id.trim()) {
           emptyElements.push(el);
@@ -249,23 +254,20 @@
       const duplicateIds = Array.from(idMap.entries())
         .filter(([, elements]) => elements.length > 1);
 
-      const issueCount = duplicateIds.length + emptyElements.length;
+      const hasIssues = duplicateIds.length > 0 || emptyElements.length > 0 || duplicateAttributeCount > 0;
 
-      let status = "pass";
-      if (issueCount > 0) status = "fail";
+      let content = "<p>Keine leeren oder doppelten IDs und keine doppelten Attribute gefunden.</p>";
 
-      let content = "<p>Keine Probleme mit IDs gefunden.</p>";
-
-      if (issueCount > 0) {
-        content = "";
-        content += `<p>Doppelte IDs: <strong>${duplicateIds.length}</strong><br>
-        Leere IDs: <strong>${emptyElements.length}</strong></p>`;
+      if (hasIssues) {
+        content = `<p>Doppelte IDs: <strong>${duplicateIds.length}</strong><br>
+        Leere IDs: <strong>${emptyElements.length}</strong><br>
+        Elemente mit doppelten Attributen: <strong>${duplicateAttributeCount}</strong></p>`;
 
         if (duplicateIds.length > 0) {
           content += duplicateIds.map(([key, elements]) => {
             return `
-              <h4>Doppelte IDs: <code>#${key}</code></h4>
-              <p>Es wurden ${elements.length} Elemente mit der gesetzten ID <code>#${key}</code> gefunden.</p>
+              <h4>Doppelte IDs: <code>#${__bar_escapeHtml(key)}</code></h4>
+              <p>Es wurden ${elements.length} Elemente mit der gesetzten ID <code>#${__bar_escapeHtml(key)}</code> gefunden.</p>
               <details class="clone">
                 <summary><p class="toggleText">Elemente anzeigen</p></summary>
                 <div class="inline-content details-content">
@@ -297,64 +299,8 @@
         id: 'R1411',
         reqLink: ['https://bitvtest.de/pruefschritt/bitv-20-web/bitv-20-web-9-4-1-1-korrekte-syntax', 'Prüfschritt aufrufen'],
         reqInfo: ['Prüfschritt 9.4.1.1', 'Korrekte Syntax'],
-        title: "<i class='ti ti-hash'></i> Elemente IDs",
-        status,
-        content
-      };
-    },
-
-    checkDuplicateAttributes() {
-      const visible = (el) => {
-        if (!el || !el.isConnected) return false;
-        if (el.hidden || el.getAttribute("aria-hidden") === "true") return false;
-
-        const style = window.getComputedStyle(el);
-        if (
-          style.display === "none" ||
-          style.visibility === "hidden" ||
-          style.opacity === "0"
-        ) {
-          return false;
-        }
-
-        if (!el.offsetParent && style.position !== "fixed") return false;
-
-        return true;
-      };
-
-      const allVisibleElements = Array.from(__bar_all("*")).filter(visible);
-      const affectedElements = [];
-
-      allVisibleElements.forEach((el) => {
-        const names = Array.from(el.attributes).map((attr) => attr.name.toLowerCase());
-        const counts = new Map();
-
-        names.forEach((name) => {
-          counts.set(name, (counts.get(name) || 0) + 1);
-        });
-
-        const duplicates = Array.from(counts.entries()).filter(([, count]) => count > 1);
-
-        if (duplicates.length > 0) {
-          affectedElements.push(el);
-        }
-      });
-
-      let status = "pass";
-      if (affectedElements.length > 0) status = "fail";
-
-      let content = "<p>Keine doppelten Attribute gefunden.</p>";
-
-      if (affectedElements.length > 0) {
-        content = `<p>Elemente mit doppelten Attributen gefunden: ${affectedElements.length}.</p>`;
-      }
-
-      return {
-        id: 'R1411',
-        reqLink: ['https://bitvtest.de/pruefschritt/bitv-20-web/bitv-20-web-9-4-1-1-korrekte-syntax', 'Prüfschritt aufrufen'],
-        reqInfo: ['Prüfschritt 9.4.1.1', 'Korrekte Syntax'],
-        title: "<i class='ti ti-tags'></i> Doppelte Attribute",
-        status,
+        title: "<i class='ti ti-tags'></i> HTML-Syntax: IDs und Attribute",
+        status: hasIssues ? "fail" : "pass",
         content
       };
     },
@@ -636,305 +582,6 @@
           <p>${summaryList}<br>${skipLinkSummary}<br>${frameSummary}</p>
           ${msgOutput}
         `
-      };
-    },
-
-    pruefeLangAttribut() {
-      const htmlEl = document.documentElement;
-      const hasLang = htmlEl && htmlEl.hasAttribute("lang");
-      const langValue = hasLang ? String(htmlEl.getAttribute("lang") || "").trim() : "";
-
-      let status = "pass";
-      let content = "Das <code>&lt;html&gt;</code>-Element hat ein gesetztes und nicht-leeres <code>lang</code>-Attribut.";
-
-      if (!htmlEl) {
-        status = "fail";
-        content = "Es konnte kein <code>&lt;html&gt;</code>-Element gefunden werden. Dies gehört zu den Grundbausteinen einer Seite und sollte immer vorhanden sein.";
-      } else if (!hasLang) {
-        status = "fail";
-        content = `Attribut <code>lang</code> fehlt für das <code>&lt;html&gt;</code>-Element. Dies ist wichtig, damit beispielsweise Screenreader wissen, in welcher Sprache die Seite primär ist.`;
-      } else if (!langValue) {
-        status = "fail";
-        content = `Das <code>&lt;html&gt;</code>-Element hat ein leeres <code>lang</code>-Attribut. Ein korrekt ausgefüllter Wert ist wichtig, damit beispielsweise Screenreader wissen, in welcher Sprache die Seite primär ist.`;
-      }
-
-      content = `<p>${content}</p>`;
-
-      return {
-        id: 'R1311',
-        reqLink: ['https://bitvtest.de/pruefschritt/bitv-20-web/bitv-20-web-9-3-1-1-hauptsprache-angegeben', 'Prüfschritt aufrufen'],
-        reqInfo: ['Prüfschritt 9.3.1.1', 'Hauptsprache angegeben'],
-        title: "<i class='ti ti-language'></i> lang-Attribut prüfen",
-        status,
-        content
-      };
-    },
-
-    pruefeFormularBeschriftungen() {
-      const selector = [
-        'input:not([type="hidden"]):not([type="submit"]):not([type="reset"]):not([type="button"]):not([type="image"])',
-        'select',
-        'textarea'
-      ].join(',');
-
-      const elements = Array.from(__bar_all(selector));
-
-      function isElementVisible(el) {
-        if (!el || !(el instanceof Element)) return false;
-
-        const style = window.getComputedStyle(el);
-        if (
-          style.display === 'none' ||
-          style.visibility === 'hidden' ||
-          style.visibility === 'collapse' ||
-          parseFloat(style.opacity) === 0
-        ) {
-          return false;
-        }
-
-        if (el.hidden || el.getAttribute('aria-hidden') === 'true') {
-          return false;
-        }
-
-        const rects = el.getClientRects();
-        return rects.length > 0;
-      }
-
-      function isTextNodeVisible(textNode) {
-        if (!textNode || !textNode.textContent || !textNode.textContent.trim()) {
-          return false;
-        }
-
-        const parent = textNode.parentElement;
-        if (!parent || !isElementVisible(parent)) {
-          return false;
-        }
-
-        const range = document.createRange();
-        range.selectNodeContents(textNode);
-
-        const rects = range.getClientRects();
-        return rects.length > 0;
-      }
-
-      function getVisibleTextFromElement(el) {
-        if (!el || !isElementVisible(el)) return '';
-
-        const walker = document.createTreeWalker(
-          el,
-          NodeFilter.SHOW_TEXT,
-          {
-            acceptNode(node) {
-              return node.textContent.trim()
-                ? NodeFilter.FILTER_ACCEPT
-                : NodeFilter.FILTER_REJECT;
-            }
-          }
-        );
-
-        const parts = [];
-        let node;
-
-        while ((node = walker.nextNode())) {
-          if (isTextNodeVisible(node)) {
-            parts.push(node.textContent.trim());
-          }
-        }
-
-        return parts.join(' ').replace(/\s+/g, ' ').trim();
-      }
-
-      function getLabelByFor(el) {
-        if (!el.id) return null;
-
-        const label = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
-        if (!label) return null;
-
-        const text = getVisibleTextFromElement(label);
-        if (!text) return null;
-
-        return {
-          type: 'label[for]',
-          text,
-          source: label
-        };
-      }
-
-      function getWrappingLabel(el) {
-        const label = el.closest('label');
-        if (!label) return null;
-
-        const text = getVisibleTextFromElement(label);
-        if (!text) return null;
-
-        return {
-          type: 'wrapping label',
-          text,
-          source: label
-        };
-      }
-
-      function getAriaLabelledby(el) {
-        const value = el.getAttribute('aria-labelledby');
-        if (!value) return null;
-
-        const ids = value.trim().split(/\s+/).filter(Boolean);
-        const texts = [];
-        const sources = [];
-
-        ids.forEach((id) => {
-          const ref = __bar_g(id);
-          if (!ref) return;
-
-          const text = getVisibleTextFromElement(ref);
-          if (!text) return;
-
-          texts.push(text);
-          sources.push(ref);
-        });
-
-        if (!texts.length) return null;
-
-        return {
-          type: 'aria-labelledby',
-          text: texts.join(' ').replace(/\s+/g, ' ').trim(),
-          source: sources[0]
-        };
-      }
-
-      function getNearbyVisibleText(el) {
-        const candidates = [];
-
-        if (el.parentElement) candidates.push(el.parentElement);
-
-        const prev = el.previousElementSibling;
-        if (prev) candidates.push(prev);
-
-        let current = el.parentElement;
-        let depth = 0;
-        while (current && depth < 2) {
-          const possible = current.querySelector('legend');
-          if (possible) candidates.push(possible);
-          current = current.parentElement;
-          depth++;
-        }
-
-        for (const candidate of candidates) {
-          const text = getVisibleTextFromElement(candidate);
-          if (!text) continue;
-
-          const cleaned = text.replace(/\s+/g, ' ').trim();
-          if (cleaned && cleaned.length <= 200) {
-            return {
-              type: 'nearby text',
-              text: cleaned,
-              source: candidate
-            };
-          }
-        }
-
-        return null;
-      }
-
-      function getVisibleLabelInfo(el) {
-        return (
-          getLabelByFor(el) ||
-          getWrappingLabel(el) ||
-          getAriaLabelledby(el) ||
-          getNearbyVisibleText(el)
-        );
-      }
-
-      const relevantElements = elements.filter(isElementVisible);
-      const issues = [];
-      const warnings = [];
-      const passes = [];
-
-      relevantElements.forEach((el) => {
-        const labelInfo = getVisibleLabelInfo(el);
-        const domPath = getDomPath(el);
-
-        if (!labelInfo) {
-          issues.push(`
-            <li>
-              <strong>Fehlende Beschriftung</strong><br>
-              Keine sichtbare Beschriftung gefunden.<br>
-              Position: <code>${__bar_escapeHtml(domPath)}</code><br>
-              <details class="clone">
-                <summary><p class="toggleText">Element anzeigen</p></summary>
-                <div class="inline-content details-content">
-                  <div class="clonedElement">${cloneEl(el)}</div>
-                </div>
-              </details>
-            </li>
-          `);
-          return;
-        }
-
-        const hasProgrammaticAssociation =
-          labelInfo.type === 'label[for]' ||
-          labelInfo.type === 'wrapping label' ||
-          labelInfo.type === 'aria-labelledby';
-
-        if (!hasProgrammaticAssociation) {
-          warnings.push(`
-            <li>
-              Beschriftung: <strong>"${__bar_escapeHtml(labelInfo.text)}"</strong><br>
-              Es wurde nur sichtbarer Text in der Umgebung gefunden, aber keine eindeutige technische Zuordnung per <code>label</code> oder <code>aria-labelledby</code>.<br>
-              Position: <code>${__bar_escapeHtml(domPath)}</code><br>
-              <details class="clone">
-                <summary><p class="toggleText">Element anzeigen</p></summary>
-                <div class="inline-content details-content">
-                  <div class="clonedElement">${cloneEl(el)}</div>
-                </div>
-              </details>
-            </li>
-          `);
-          return;
-        }
-
-        passes.push(`<li><code>${__bar_escapeHtml(domPath)}</code></li>`);
-      });
-
-      if (!relevantElements.length) {
-        return {
-          id: 'R1332',
-          reqLink: ['https://bitvtest.de/pruefschritt/bitv-20-web/bitv-20-web-9-3-3-2-beschriftungen-von-formularelementen-vorhanden', 'Prüfschritt aufrufen'],
-          reqInfo: ['Prüfschritt 9.3.3.2', 'Beschriftungen von Formularelementen vorhanden'],
-          title: "<i class='ti ti-forms'></i> Sichtbare Beschriftungen von Formularelementen",
-          status: "pass",
-          content: "<p>Es wurden keine sichtbaren relevanten Formularelemente gefunden.</p>"
-        };
-      }
-
-      let status = "pass";
-      if (issues.length) {
-        status = "fail";
-      } else if (warnings.length) {
-        status = "check";
-      }
-
-      const summary = `
-        <p>
-          Geprüfte sichtbare Formularelemente: <strong>${relevantElements.length}</strong><br>
-          Mit sichtbarer und technisch zugeordneter Beschriftung: <strong>${passes.length}</strong><br>
-          Manuell prüfen: <strong>${warnings.length}</strong><br>
-          Ohne erkennbare sichtbare Beschriftung: <strong>${issues.length}</strong>
-        </p>
-      `;
-
-      const details = `
-        ${issues.length ? `<h4>Nicht bestanden</h4><ol>${issues.join('')}</ol>` : ''}
-        ${warnings.length ? `<h4>Manuell prüfen</h4><ol>${warnings.join('')}</ol>` : ''}
-      `;
-
-      return {
-        id: 'R1332',
-        reqLink: ['https://bitvtest.de/pruefschritt/bitv-20-web/bitv-20-web-9-3-3-2-beschriftungen-von-formularelementen-vorhanden', 'Prüfschritt aufrufen'],
-        reqInfo: ['Prüfschritt 9.3.3.2', 'Beschriftungen von Formularelementen vorhanden'],
-        title: "<i class='ti ti-forms'></i> Sichtbare Beschriftungen von Formularelementen",
-        status,
-        content: summary + details
       };
     },
 
@@ -2155,42 +1802,34 @@
           }
 
           * {
-              padding: 0;
-              margin: 0;
+            padding: 0;
+            margin: 0;
           }
 
           body {
-              font-family: Arial, sans-serif;
-              line-height: 1.5;
-              margin: 0;
-              padding: 40px 20px;
-              background: var(--gray-200);
-              color: var(--gray-970);
+            padding: 40px 20px;
+            font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+            background: var(--gray-50);
+            color: var(--gray-990);
+            line-height: 1.55;
 
-              margin: 0;
-              font-family: "Segoe UI", "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
-              background: var(--gray-50);
-              color: var(--gray-990);
-              line-height: 1.55;
-
-              background-size: 40px 40px;
-              background-image: radial-gradient(circle, var(--gray-300) 1px, var(--gray-100) 1px);
+            background-size: 40px 40px;
+            background-image: radial-gradient(circle, var(--gray-300) 1px, var(--gray-100) 1px);
           }
 
           h1 {
-              margin-top: 0;
-              margin-bottom: 8px;
-              font-size: 1.5rem;
-              font-weight: 700;
-              background: var(--gray-50);
-              padding: 5px 15px;
-              border-radius: 6px;
-              border: 1px solid var(--gray-300);
+            margin-bottom: 8px;
+            font-size: 1.5rem;
+            font-weight: 700;
+            background: var(--gray-50);
+            padding: 5px 15px;
+            border-radius: 6px;
+            border: 1px solid var(--gray-300);
           }
 
           h2 {
-              font-size: 1.25rem;
-              font-weight: 600;
+            font-size: 1.25rem;
+            font-weight: 600;
           }
 
           h2,
@@ -2202,58 +1841,47 @@
           }
 
           strong {
-              font-weight: 600;
+            font-weight: 600;
           }
 
           a {
-              color: var(--info-700);
+            color: var(--info-700);
           }
 
-          ol,
-          ul {
-              padding-left: 30px;
+          ol {
+            padding-left: 30px;
           }
 
           li {
-              padding: 4px 10px;
-              border: 1px solid var(--gray-400);
-              border-bottom-width: 3px;
-              margin-top: 10px;
-              border-radius: 4px;
-              box-shadow: 0 0 8px var(--gray-200);
-              overflow-wrap: break-word;
+            padding: 4px 10px;
+            border: 1px solid var(--gray-400);
+            border-bottom-width: 3px;
+            margin-top: 10px;
+            border-radius: 4px;
+            box-shadow: 0 0 8px var(--gray-200);
+            overflow-wrap: break-word;
           }
 
           img {
-              border-radius: 4px;
-              border: 1px solid var(--gray-300);
-              margin: 5px 5px 5px 0;
-          }
-
-          button,
-          input {
-              font-family: "Segoe UI", "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+            border-radius: 4px;
+            border: 1px solid var(--gray-300);
+            margin: 5px 5px 5px 0;
           }
 
           button {
-              background: var(--gray-800);
-              color: var(--gray-50);
-              padding: 5px 12px;
-              border-radius: 6px;
-              border: 1px solid var(--gray-900);
-              font-weight: 500;
-              margin: 2px 0;
+            font-family: "Segoe UI", "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+            background: var(--gray-800);
+            color: var(--gray-50);
+            padding: 5px 12px;
+            border-radius: 6px;
+            border: 1px solid var(--gray-900);
+            font-weight: 500;
+            margin: 2px 0;
           }
 
           button:hover {
-              background: var(--gray-50);
-              color: var(--gray-950);
-          }
-
-          code {
-              background: var(--gray-50);
-              padding: 1px 3px;
-              border-radius: 3px;
+            background: var(--gray-50);
+            color: var(--gray-950);
           }
 
           iframe {
@@ -2263,8 +1891,8 @@
           }
 
           .content {
-              max-width: 1300px;
-              margin: 0 auto;
+            max-width: 1300px;
+            margin: 0 auto;
           }
 
           .headFlex {
@@ -2275,268 +1903,192 @@
           }
 
           .meta {
-              margin-bottom: 24px;
-              color: var(--gray-900);
+            margin-bottom: 24px;
+            color: var(--gray-900);
+            word-break: break-all;
           }
 
           .score-box h2 {
-            margin: 0 0 10px
+            margin: 0 0 10px;
           }
 
           .score-box {
-            padding: 15px 15px;
+            padding: 15px;
             margin-bottom: 24px;
             background: var(--gray-50);
             border-radius: 0 0 6px 6px;
-            border: 1px solid var(--gray-200)
+            border: 1px solid var(--gray-200);
           }
 
           .summary {
-              display: flex;
-              gap: 10px;
-              flex-wrap: wrap;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
           }
 
           .summary-box {
-              background: var(--gray-50);
-              border: 1px solid var(--gray-300);
-              border-radius: 8px;
-              padding: 12px 16px;
-              min-width: 120px;
-              font-size: 1.25rem;
-              text-align: center;
+            background: var(--summary-background);
+            color: var(--status-text);
+            border: 3px solid var(--status-border);
+            border-radius: 8px;
+            padding: 12px 16px;
+            min-width: 120px;
+            font-size: 1.25rem;
+            text-align: center;
           }
 
-          .summary-pass {
-              background: var(--pass-100);
-              color: var(--pass-970);
-              border: 3px solid var(--pass-600);
+          ${Object.keys(summary).map(status => `
+          .summary-${status},
+          .box-${status} {
+            --status-border: var(--${status}-600);
+            --status-text: var(--${status}-970);
           }
 
-          .summary-check {
-              background: var(--check-100);
-              color: var(--check-970);
-              border: 3px solid var(--check-600);
+          .summary-${status} {
+            --summary-background: var(--${status}-100);
           }
 
-          .summary-fail {
-              background: var(--fail-100);
-              color: var(--fail-970);
-              border: 3px solid var(--fail-600);
-          }
-
-          .summary-crash {
-              background: var(--crash-100);
-              color: var(--crash-970);
-              border: 3px solid var(--crash-600);
-          }
+          .box-${status} {
+            --header-background: var(--${status}-50);
+            --badge-background: var(--${status}-200);
+            --badge-text: var(--${status}-700);
+          }`).join("")}
 
           .box {
-              background: var(--gray-0);
-              border: 2px solid var(--gray-400);
-              margin-bottom: 10px;
-              box-shadow: 0 0 5px #0001;
-              transition: all 0.2s;
+            background: var(--gray-0);
+            border: 2px solid var(--gray-400);
+            border-left: 15px solid var(--status-border);
+            margin-bottom: 10px;
+            box-shadow: 0 0 5px #0001;
+            transition: all 0.2s;
           }
 
           details[open].box {
-              margin-bottom: 30px;
-              box-shadow: 0 0 5px #0003;
-              transition: all 0.2s;
+            margin-bottom: 30px;
+            box-shadow: 0 0 5px #0003;
           }
 
-          .box summary,
-          .box-content {
-              padding: 10px 10px 10px 16px;
+          .box summary {
+            padding: 10px 10px 10px 16px;
           }
 
           .box-content summary {
-              color: var(--info-700);
+            color: var(--info-700);
           }
 
           details {
-              border: 1px solid var(--gray-400);
-              border-radius: 6px;
-              margin-top: 5px;
+            border: 1px solid var(--gray-400);
+            border-radius: 6px;
+            margin-top: 5px;
           }
 
           summary {
-              border-radius: 3px;
+            border-radius: 3px;
+            list-style: none;
           }
 
           details[open]>summary {
-              border-bottom: 1px solid var(--gray-400);
-              border-radius: 3px 3px 0 0;
+            border-bottom: 1px solid var(--gray-400);
+            border-radius: 3px 3px 0 0;
           }
 
           .reqHr {
-              border: none;
-              border-top: 2px dashed var(--gray-500);
-              margin: 10px 0;
+            border: none;
+            border-top: 2px dashed var(--gray-500);
+            margin: 10px 0;
           }
 
           summary:hover {
-              background: #0001;
+            background: #0001;
           }
 
           .box-header {
-              display: flex;
-              align-items: center;
-              justify-content: space-between;
-              gap: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
           }
 
           .box h2 {
-              margin: 0;
-              font-size: 18px;
+            margin: 0;
+            font-size: 18px;
           }
 
           .badge {
-              display: inline-block;
-              padding: 4px 10px;
-              border-radius: 6px;
-              font-size: 12px;
-              font-weight: bold;
-              letter-spacing: 0.03em;
+            background: var(--badge-background);
+            color: var(--badge-text);
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: bold;
+            letter-spacing: 0.03em;
           }
 
-          .badge-pass {
-              background: var(--pass-200);
-              color: var(--pass-700);
+          .box .box-header {
+            background: var(--header-background);
+            color: var(--status-text);
           }
 
-          .badge-check {
-              background: var(--check-200);
-              color: var(--check-700);
-          }
-
-          .badge-fail {
-              background: var(--fail-200);
-              color: var(--fail-700);
-          }
-
-          .badge-crash {
-              background: var(--crash-200);
-              color: var(--crash-700);
-          }
-
-          .box-pass {
-              border-left: 15px solid var(--pass-600);
-          }
-
-          .box-check {
-              border-left: 15px solid var(--check-600);
-          }
-
-          .box-fail {
-              border-left: 15px solid var(--fail-600);
-          }
-
-          .box-crash {
-              border-left: 15px solid var(--crash-600);
-          }
-
-          .box-pass .box-header {
-              background: var(--pass-50);
-              color: var(--pass-970);
-          }
-
-          .box-check .box-header {
-              background: var(--check-50);
-              color: var(--check-970);
-          }
-
-          .box-fail .box-header {
-              background: var(--fail-50);
-              color: var(--fail-970);
-          }
-
-          .box-crash .box-header {
-              background: var(--crash-50);
-              color: var(--crash-970);
-          }
-
-          .box-pass .box-header:hover {
-              background: var(--pass-200);
-          }
-
-          .box-check .box-header:hover {
-              background: var(--check-200);
-          }
-
-          .box-fail .box-header:hover {
-              background: var(--fail-200);
-          }
-
-          .box-crash .box-header:hover {
-              background: var(--crash-200);
+          .box .box-header:hover {
+            background: var(--badge-background);
           }
 
           code,
           pre {
-              background: var(--gray-50);
-              border: 1px solid var(--gray-200);
-              border-radius: 4px;
-              padding: 2px 4px;
+            background: var(--gray-50);
+            border: 1px solid var(--gray-200);
+            border-radius: 4px;
+            padding: 2px 4px;
           }
 
           pre {
-              padding: 12px;
-              overflow: auto;
+            padding: 12px;
+            overflow: auto;
           }
 
           ul {
-              padding-left: 20px;
-          }
-
-          td {
-              padding: 10px;
+            padding-left: 20px;
           }
 
           .clonedElement {
-              background: var(--gray-50);
-              border-radius: 6px;
-              border: 3px solid var(--gray-200);
-              padding: 5px 10px;
-              box-shadow: 5px 5px 15px var(--gray-200);
-              margin: 0 10px 10px 0;
+            background: var(--gray-50);
+            border-radius: 6px;
+            border: 3px solid var(--gray-200);
+            padding: 5px 10px;
+            box-shadow: 5px 5px 15px var(--gray-200);
+            margin: 0 10px 10px 0;
           }
 
           summary::marker,
           summary::-webkit-details-marker {
-              list-style: none;
-              display: none;
-          }
-
-          summary {
-              list-style: none;
+            list-style: none;
+            display: none;
           }
 
           details>summary .toggleText {
-              margin: 0;
-              padding-left: 20px;
-              position: relative;
+            margin: 0;
+            padding-left: 20px;
+            position: relative;
           }
 
           /*https://symbolonly.com/arrow-symbols.html*/
           details>summary .toggleText::before {
-              content: '⮞ ';
-              position: absolute;
-              font-weight: 900;
-              left: 0;
-              top: 0;
-              color: var(--gray-600);
-              transition: all 0.2s;
+            content: '⮞ ';
+            position: absolute;
+            font-weight: 900;
+            left: 0;
+            top: 0;
+            color: var(--gray-600);
+            transition: all 0.2s;
           }
 
           details[open]>summary .toggleText::before {
-              top: 0.05rem;
-              transform: rotate(90deg);
-              transition: all 0.2s;
+            top: 0.05rem;
+            transform: rotate(90deg);
           }
 
-          .toggleText i,
-          .toggleText svg {
+          .toggleText i {
             color: var(--gray-900);
             background: var(--gray-100);
             padding: 5px;
@@ -2544,7 +2096,7 @@
           }
 
           .inline-content {
-              padding:10px;
+            padding: 10px;
           }
 
           .popupButton {
@@ -2579,38 +2131,31 @@
 
           @media (max-width: 700px) {
             body {
-              padding: 20px 12px;
+            padding: 20px 12px;
             }
 
             .headFlex {
-              flex-direction: column;
-              gap: 20px;
-              margin: 20px 0;
+            flex-direction: column;
+            gap: 20px;
+            margin: 20px 0;
             }
 
             .box-header {
-              align-items: flex-start;
+            align-items: flex-start;
             }
 
             .box-header h2 {
-              font-size: 1rem;
+            font-size: 1rem;
             }
 
-            .box-pass,
-            .box-check,
-            .box-fail,
-            .box-crash {
-              border-left-width: 10px;
+            .box {
+            border-left-width: 10px;
             }
           }
 
           .headFlex > * {
             width: calc(50% - 10px);
             min-width: 500px;
-          }
-
-          .meta {
-            word-break: break-all;
           }
 
           .chart {
@@ -2630,10 +2175,10 @@
             *,
             *::before,
             *::after {
-              transition-duration: 0.01ms !important;
-              animation-duration: 0.01ms !important;
-              animation-iteration-count: 1 !important;
-              scroll-behavior: auto !important;
+            transition-duration: 0.01ms !important;
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            scroll-behavior: auto !important;
             }
           }
         </style>
