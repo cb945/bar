@@ -1503,8 +1503,6 @@
             .highlight-temp {
                 border: 3px solid #ff00c8 !important;
                 outline-offset: 3px !important;
-                box-shadow: 0 0 10px #ff00c877;
-                border-radius: 4px;
             }
           </style>
         </head>
@@ -1723,7 +1721,6 @@
             font-weight: 700;
             background: var(--gray-50);
             padding: 5px 15px;
-            border-radius: 6px;
             border: 1px solid var(--gray-300);
           }
 
@@ -1757,13 +1754,10 @@
             border: 1px solid var(--gray-400);
             border-bottom-width: 3px;
             margin-top: 10px;
-            border-radius: 4px;
-            box-shadow: 0 0 8px var(--gray-200);
             overflow-wrap: break-word;
           }
 
           img {
-            border-radius: 4px;
             border: 1px solid var(--gray-300);
             margin: 5px 5px 5px 0;
           }
@@ -1773,7 +1767,6 @@
             background: var(--gray-800);
             color: var(--gray-50);
             padding: 5px 12px;
-            border-radius: 6px;
             border: 1px solid var(--gray-900);
             font-weight: 500;
             margin: 2px 0;
@@ -1813,7 +1806,6 @@
             padding: 15px;
             margin-bottom: 24px;
             background: var(--gray-50);
-            border-radius: 0 0 6px 6px;
             border: 1px solid var(--gray-200);
           }
 
@@ -1827,7 +1819,6 @@
             background: var(--summary-background);
             color: var(--status-text);
             border: 3px solid var(--status-border);
-            border-radius: 8px;
             padding: 12px 16px;
             min-width: 120px;
             font-size: 1.25rem;
@@ -1856,13 +1847,11 @@
             border: 2px solid var(--gray-400);
             border-left: 15px solid var(--status-border);
             margin-bottom: 10px;
-            box-shadow: 0 0 5px #0001;
             transition: all 0.2s;
           }
 
           details[open].box {
             margin-bottom: 30px;
-            box-shadow: 0 0 5px #0003;
           }
 
           .box summary {
@@ -1875,18 +1864,15 @@
 
           details {
             border: 1px solid var(--gray-400);
-            border-radius: 6px;
             margin-top: 5px;
           }
 
           summary {
-            border-radius: 3px;
             list-style: none;
           }
 
           details[open]>summary {
             border-bottom: 1px solid var(--gray-400);
-            border-radius: 3px 3px 0 0;
           }
 
           .reqHr {
@@ -1916,7 +1902,6 @@
             color: var(--badge-text);
             display: inline-block;
             padding: 4px 10px;
-            border-radius: 6px;
             font-size: 12px;
             font-weight: bold;
             letter-spacing: 0.03em;
@@ -1935,7 +1920,6 @@
           pre {
             background: var(--gray-50);
             border: 1px solid var(--gray-200);
-            border-radius: 4px;
             padding: 2px 4px;
           }
 
@@ -1950,10 +1934,8 @@
 
           .clonedElement {
             background: var(--gray-50);
-            border-radius: 6px;
             border: 3px solid var(--gray-200);
             padding: 5px 10px;
-            box-shadow: 5px 5px 15px var(--gray-200);
             margin: 0 10px 10px 0;
           }
 
@@ -2008,7 +1990,6 @@
           summary:focus-visible {
             outline: 3px solid var(--info-700);
             outline-offset: 3px;
-            border-radius: 4px;
           }
 
           .box-content {
@@ -2062,7 +2043,7 @@
             </div>
 
             <div class="score-box">
-              <h2>Gesamtwertung: <span style="color:var(--${ratingColor}-950); background:var(--${ratingColor}-300); padding: 0 4px; border-radius: 6px">${ratingOutput}%</span></h2>
+              <h2>Gesamtwertung: <span style="color:var(--${ratingColor}-950); background:var(--${ratingColor}-300); padding: 0 4px;">${ratingOutput}%</span></h2>
               <div class="summary">
                 ${summaryStatuses.map(([status, label]) => `
                   <div class="summary-box summary-${status}">
